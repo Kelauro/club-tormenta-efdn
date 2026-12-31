@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Club Tormenta EFdN — Edición Fenómeno del Niño</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: rgba(20, 25, 36, 0.95);
+      --border: rgba(120, 150, 200, 0.25);
+      --text: #f3f6fc;
+      --gold: #ffe059;
+      --danger: #ff5959;
+      --accent: #33b8ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .game-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+    }
+
+    .stage-wrap {
+      position: relative;
+      width: min(100vw, calc(100vh * 1024 / 600));
+      aspect-ratio: 1024 / 600;
+      background: #1a1f2e;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* HUD */
+    .hud-top {
+      position: absolute;
+      top: 2.8%;
+      left: 2.3%;
+      right: 2.3%;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .scores {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+    }
+
+    .score-main {
+      font-size: clamp(13px, 2.2vw, 22px);
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .score-best {
+      font-size: clamp(11px, 1.8vw, 18px);
+      font-weight: 600;
+      color: var(--gold);
+    }
+
+    .hud-center {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .mini-flag {
+      width: clamp(22px, 3vw, 32px);
+      height: clamp(15px, 2vw, 22px);
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+      background: linear-gradient(
+        to bottom,
+        #ffd100 0%,
+        #ffd100 50%,
+        #034ea2 50%,
+        #034ea2 75%,
+        #ed1c24 75%,
+        #ed1c24 100%
+      );
+      position: relative;
+      animation: flagPop 0.25s ease-out;
+    }
+
+    .mini-flag::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 24%;
+      height: 28%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: #c8a232;
+    }
+
+    @keyframes flagPop {
+      0% { transform: scale(1.45); opacity: 0.4; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .edition-badge {
+      font-size: clamp(10px, 1.25vw, 13px);
+      font-weight: 600;
+      color: rgba(243, 246, 252, 0.78);
+      background: rgba(15, 20, 30, 0.55);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    .hud-btn {
+      background: rgba(15, 20, 30, 0.7);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: clamp(11px, 1.3vw, 13px);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .hud-btn:hover {
+      background: rgba(40, 52, 74, 0.9);
+    }
+
+    .hud-btn.hidden {
+      display: none;
+    }
+
+    /* Touch Controls (modo horizontal / escritorio: sobre el juego) */
+    .touch-controls {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .touch-controls.hidden {
+      display: none;
+    }
+
+    .touch-group-move {
+      display: contents;
+    }
+
+    .touch-btn {
+      position: absolute;
+      bottom: 5%;
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.16);
+      color: rgba(255, 255, 255, 0.92);
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      touch-action: none;
+      cursor: pointer;
+      transition: transform 0.06s ease, background 0.06s ease;
+    }
+
+    .touch-btn.active {
+      transform: scale(0.94);
+      background: rgba(255, 255, 255, 0.34);
+    }
+
+    .btn-left {
+      left: 3.5%;
+      width: 11.2%;
+      height: 19.1%;
+      font-size: clamp(18px, 3.5vw, 36px);
+    }
+
+    .btn-right {
+      left: 17.1%;
+      width: 11.2%;
+      height: 19.1%;
+      font-size: clamp(18px, 3.5vw, 36px);
+    }
+
+    .btn-jump {
+      right: 3.8%;
+      width: 12.7%;
+      height: 19.1%;
+      background: rgba(77, 204, 255, 0.24);
+      border-color: rgba(77, 204, 255, 0.55);
+      font-size: clamp(12px, 2.2vw, 22px);
+    }
+
+    .btn-jump.active {
+      background: rgba(77, 204, 255, 0.48);
+    }
+
+    /* En móvil vertical (portrait): controles grandes debajo del juego sin tapar la carretera */
+    @media (orientation: portrait) and (max-width: 900px) {
+      .game-shell {
+        justify-content: center;
+        gap: 14px;
+        padding: 10px 8px;
+      }
+
+      .stage-wrap {
+        width: 100%;
+        max-height: calc(100vh - 135px);
+      }
+
+      .edition-badge {
+        display: none;
+      }
+
+      .touch-controls {
+        position: static;
+        width: 100%;
+        max-width: 560px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 4px 6px;
+        pointer-events: auto;
+      }
+
+      .touch-controls.hidden {
+        display: flex;
+        opacity: 0.25;
+        pointer-events: none;
+      }
+
+      .touch-group-move {
+        display: flex;
+        gap: 12px;
+      }
+
+      .touch-btn {
+        position: static;
+        height: 76px;
+        border-radius: 16px;
+      }
+
+      .btn-left,
+      .btn-right {
+        width: 82px;
+        font-size: 30px;
+      }
+
+      .btn-jump {
+        width: 132px;
+        font-size: 18px;
+      }
+    }
+
+    /* Overlays (Selector y Game Over) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8, 11, 18, 0.56);
+      z-index: 4;
+      padding: 12px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .panel {
+      width: min(92%, 470px);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: clamp(14px, 2.8vw, 24px);
+      text-align: center;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .select-title {
+      margin: 0;
+      font-size: clamp(16px, 2.6vw, 24px);
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .select-subtitle {
+      margin: 0;
+      font-size: clamp(11px, 1.5vw, 14px);
+      color: rgba(230, 236, 248, 0.72);
+    }
+
+    .char-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .char-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 2px solid rgba(120, 150, 200, 0.28);
+      border-radius: 12px;
+      padding: 12px 8px;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .char-card:hover,
+    .char-card.selected {
+      border-color: var(--accent);
+      background: rgba(51, 184, 255, 0.14);
+    }
+
+    .char-card:active {
+      transform: scale(0.97);
+    }
+
+    .char-preview {
+      width: 54px;
+      height: 76px;
+      display: block;
+    }
+
+    .char-name {
+      font-size: clamp(13px, 1.8vw, 16px);
+      font-weight: 700;
+    }
+
+    .gameover-title {
+      margin: 0;
+      color: var(--danger);
+      font-size: clamp(17px, 2.8vw, 28px);
+      font-weight: 800;
+      line-height: 1.15;
+    }
+
+    .gameover-stats {
+      margin: 0;
+      font-size: clamp(13px, 1.9vw, 18px);
+      line-height: 1.5;
+      color: #e6ecf8;
+      white-space: pre-line;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .retry-btn {
+      min-width: 170px;
+      padding: 11px 20px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #07131d;
+      font-size: clamp(13px, 1.9vw, 17px);
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .retry-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .retry-btn:active {
+      transform: scale(0.97);
+    }
+
+    .secondary-btn {
+      padding: 11px 16px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      font-size: clamp(12px, 1.7vw, 15px);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .secondary-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .controls-hint {
+      font-size: clamp(10px, 1.25vw, 12px);
+      color: rgba(230, 236, 248, 0.6);
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell" id="gameShell">
+    <div class="stage-wrap" id="stage">
+      <canvas id="gameCanvas" width="1024" height="600"></canvas>
+
+      <div class="hud-top">
+        <div class="scores">
+          <div class="score-main" id="scoreLabel">Distancia: 0 m</div>
+          <div class="score-best" id="bestLabel">Récord: 0 m</div>
+        </div>
+        <div class="hud-center" id="indultosHud" aria-label="Indultos presidenciales"></div>
+        <div class="hud-right">
+          <span class="edition-badge" id="editionBadge">Club Tormenta EFdN</span>
+          <button class="hud-btn" id="soundBtn" type="button" aria-label="Alternar sonido">🔊 Sonido</button>
+          <button class="hud-btn" id="fullscreenBtn" type="button" aria-label="Pantalla completa">⛶ Pantalla completa</button>
+        </div>
+      </div>
+
+      <!-- Selector de Personaje -->
+      <div class="overlay" id="selectOverlay">
+        <div class="panel">
+          <h2 class="select-title">Elige tu personaje</h2>
+          <p class="select-subtitle">Club Tormenta EFdN • Edición Fenómeno del Niño</p>
+          <div class="char-grid">
+            <button class="char-card" id="pickCorrea" type="button" data-char="correa">
+              <canvas class="char-preview" width="54" height="76"></canvas>
+              <span class="char-name">Rafael Correa</span>
+            </button>
+            <button class="char-card" id="pickNoboa" type="button" data-char="noboa">
+              <canvas class="char-preview" width="54" height="76"></canvas>
+              <span class="char-name">Daniel Noboa</span>
+            </button>
+          </div>
+          <div class="controls-hint">PC: A / D o Flechas + Espacio &nbsp;|&nbsp; Móvil: Botones en pantalla</div>
+        </div>
+      </div>
+
+      <!-- Game Over -->
+      <div class="overlay hidden" id="gameOverPanel">
+        <div class="panel">
+          <h2 class="gameover-title" id="titleLabel">¡TE ALCANZÓ LA TORMENTA!</h2>
+          <p class="gameover-stats" id="finalScoreLabel">Distancia alcanzada: 0 m</p>
+          <div class="btn-row">
+            <button class="retry-btn" id="retryBtn" type="button">VOLVER A JUGAR</button>
+            <button class="secondary-btn" id="changeCharBtn" type="button">CAMBIAR PERSONAJE</button>
+          </div>
+          <div class="controls-hint">PC: A / D o Flechas + Espacio &nbsp;|&nbsp; Móvil: Botones en pantalla</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="touch-controls hidden" id="touchControls">
+      <div class="touch-group-move">
+        <button class="touch-btn btn-left" id="btnLeft" type="button" aria-label="Mover izquierda">&lt;</button>
+        <button class="touch-btn btn-right" id="btnRight" type="button" aria-label="Mover derecha">&gt;</button>
+      </div>
+      <button class="touch-btn btn-jump" id="btnJump" type="button" aria-label="Saltar">SALTAR</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      window.addEventListener("contextmenu", (e) => e.preventDefault());
+      window.addEventListener("dragstart", (e) => e.preventDefault());
+
+      const WORLD_W = 1024;
+      const WORLD_H = 600;
+      const ROAD_Y = 510;
+      const ROAD_H = 90;
+      const STORAGE_KEY = "club_tormenta_efdn_best_distance";
+      const CHAR_KEY = "club_tormenta_efdn_character";
+
+      const gameShell = document.getElementById("gameShell");
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const scoreLabel = document.getElementById("scoreLabel");
+      const bestLabel = document.getElementById("bestLabel");
+      const indultosHud = document.getElementById("indultosHud");
+      const touchControls = document.getElementById("touchControls");
+      const selectOverlay = document.getElementById("selectOverlay");
+      const gameOverPanel = document.getElementById("gameOverPanel");
+      const titleLabel = document.getElementById("titleLabel");
+      const finalScoreLabel = document.getElementById("finalScoreLabel");
+      const retryBtn = document.getElementById("retryBtn");
+      const changeCharBtn = document.getElementById("changeCharBtn");
+      const soundBtn = document.getElementById("soundBtn");
+      const fullscreenBtn = document.getElementById("fullscreenBtn");
+
+      const pickCorrea = document.getElementById("pickCorrea");
+      const pickNoboa = document.getElementById("pickNoboa");
+
+      const btnLeft = document.getElementById("btnLeft");
+      const btnRight = document.getElementById("btnRight");
+      const btnJump = document.getElementById("btnJump");
+
+      // --- Dibujo de personajes en estilo minimalista (caja 36x56 centrada en cx, cy) ---
+      function drawCharacter(c, cx, cy, charId) {
+        if (charId === "noboa") {
+          // Cabello castaño
+          c.fillStyle = "#4a3222";
+          c.fillRect(cx - 14, cy - 28, 28, 9);
+          c.fillRect(cx - 14, cy - 25, 6, 4);
+
+          // Rostro
+          c.fillStyle = "#f0cbb0";
+          c.fillRect(cx - 12, cy - 19, 24, 14);
+
+          // Lentes / gafas
+          c.fillStyle = "#18202c";
+          c.fillRect(cx - 10, cy - 16, 8, 5);
+          c.fillRect(cx + 2, cy - 16, 8, 5);
+          c.fillRect(cx - 2, cy - 15, 4, 2);
+
+          // Barba ligera
+          c.fillStyle = "#7a5a43";
+          c.fillRect(cx - 11, cy - 9, 22, 4);
+
+          // Camiseta morada + cuello + pantalón oscuro
+          c.fillStyle = "#7c3aed";
+          c.fillRect(cx - 18, cy - 5, 36, 22);
+          c.fillStyle = "#5b21b6";
+          c.fillRect(cx - 6, cy - 5, 12, 4);
+          c.fillStyle = "#1b2230";
+          c.fillRect(cx - 18, cy + 17, 36, 11);
+        } else {
+          // Correa (por defecto)
+          // Cabello plateado/gris
+          c.fillStyle = "#cfd6e0";
+          c.fillRect(cx - 14, cy - 28, 28, 8);
+
+          // Rostro
+          c.fillStyle = "#f2cfb3";
+          c.fillRect(cx - 12, cy - 20, 24, 15);
+
+          // Ojos (sin lentes)
+          c.fillStyle = "#1e2430";
+          c.fillRect(cx - 7, cy - 15, 3, 3);
+          c.fillRect(cx + 4, cy - 15, 3, 3);
+
+          // Camisa blanca presidencial + detalle cuello/bordado + pantalón oscuro
+          c.fillStyle = "#f5f7fc";
+          c.fillRect(cx - 18, cy - 5, 36, 22);
+          c.fillStyle = "#d8e0ee";
+          c.fillRect(cx - 5, cy - 5, 10, 4);
+          c.fillRect(cx - 2, cy - 1, 4, 16);
+          c.fillStyle = "#1f2937";
+          c.fillRect(cx - 18, cy + 17, 36, 11);
+        }
+      }
+
+      // Renderizar vistas previas en las tarjetas de selección
+      document.querySelectorAll(".char-card").forEach((card) => {
+        const preview = card.querySelector(".char-preview");
+        const pctx = preview.getContext("2d");
+        pctx.save();
+        pctx.scale(1.25, 1.25);
+        drawCharacter(pctx, preview.width / 2.5, preview.height / 2.5, card.dataset.char);
+        pctx.restore();
+      });
+
+      // --- Pantalla completa + giro automático a horizontal (Android) ---
+      const supportsFullscreen = Boolean(
+        gameShell.requestFullscreen || gameShell.webkitRequestFullscreen
+      );
+
+      if (!supportsFullscreen) {
+        fullscreenBtn.classList.add("hidden");
+      }
+
+      function isFullscreen() {
+        return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      }
+
+      function updateFullscreenBtn() {
+        fullscreenBtn.textContent = isFullscreen() ? "✕ Salir" : "⛶ Pantalla completa";
+      }
+
+      fullscreenBtn.addEventListener("click", async () => {
+        try {
+          if (!isFullscreen()) {
+            if (gameShell.requestFullscreen) {
+              await gameShell.requestFullscreen();
+            } else if (gameShell.webkitRequestFullscreen) {
+              gameShell.webkitRequestFullscreen();
+            }
+            if (screen.orientation && screen.orientation.lock) {
+              await screen.orientation.lock("landscape").catch(() => {});
+            }
+          } else {
+            if (screen.orientation && screen.orientation.unlock) {
+              try { screen.orientation.unlock(); } catch (_) {}
+            }
+            if (document.exitFullscreen) {
+              await document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+              document.webkitExitFullscreen();
+            }
+          }
+        } catch (_) {
+          // Algunos navegadores móviles (como iOS Safari) restringen fullscreen/lock
+        }
+        updateFullscreenBtn();
+      });
+
+      document.addEventListener("fullscreenchange", updateFullscreenBtn);
+      document.addEventListener("webkitfullscreenchange", updateFullscreenBtn);
+
+      // --- Web Audio API ---
+      let audioCtx = null;
+      let soundEnabled = true;
+
+      function ensureAudio() {
+        if (!soundEnabled) return null;
+        if (!audioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) audioCtx = new AudioCtx();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freqStart, freqEnd, duration, type = "sine", gainVal = 0.08) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freqStart, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + duration);
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      function playFlagSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const t = ac.currentTime + idx * 0.055;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.08, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t);
+          osc.stop(t + 0.14);
+        });
+      }
+
+      function playSaveSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const notes = [392.0, 523.25, 659.25];
+        notes.forEach((freq, idx) => {
+          const t = ac.currentTime + idx * 0.06;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.09, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t);
+          osc.stop(t + 0.18);
+        });
+      }
+
+      soundBtn.addEventListener("click", () => {
+        soundEnabled = !soundEnabled;
+        soundBtn.textContent = soundEnabled ? "🔊 Sonido" : "🔇 Silencio";
+      });
+
+      // --- Entrada (Teclado + Multi-touch) ---
+      const keys = {
+        left: false,
+        right: false,
+        jumpPressed: false,
+        jumpJustPressed: false
+      };
+
+      const touchState = {
+        left: false,
+        right: false,
+        jump: false
+      };
+
+      function triggerJump() {
+        keys.jumpJustPressed = true;
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space", " "].includes(e.key) || e.code === "Space") {
+          e.preventDefault();
+        }
+        if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = true;
+        if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = true;
+        if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+          if (!keys.jumpPressed) triggerJump();
+          keys.jumpPressed = true;
+          if (state.isStarted && state.isGameOver && e.code === "Space") {
+            startGame();
+          }
+        }
+        if (e.code === "Enter" && state.isStarted && state.isGameOver) {
+          startGame();
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = false;
+        if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = false;
+        if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+          keys.jumpPressed = false;
+        }
+      });
+
+      function bindTouchButton(el, prop, onPress) {
+        const activePointers = new Set();
+
+        const update = (active) => {
+          touchState[prop] = active;
+          el.classList.toggle("active", active);
+        };
+
+        el.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          el.setPointerCapture(e.pointerId);
+          activePointers.add(e.pointerId);
+          if (activePointers.size === 1 && onPress) onPress();
+          update(true);
+        });
+
+        const release = (e) => {
+          activePointers.delete(e.pointerId);
+          if (activePointers.size === 0) update(false);
+        };
+
+        el.addEventListener("pointerup", release);
+        el.addEventListener("pointercancel", release);
+        el.addEventListener("lostpointercapture", release);
+      }
+
+      bindTouchButton(btnLeft, "left");
+      bindTouchButton(btnRight, "right");
+      bindTouchButton(btnJump, "jump", () => triggerJump());
+
+      // --- Estado del Juego ---
+      let bestScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
+      bestLabel.textContent = `Récord: ${bestScore} m`;
+
+      let selectedChar = localStorage.getItem(CHAR_KEY) === "noboa" ? "noboa" : "correa";
+
+      function highlightSelectedCard() {
+        pickCorrea.classList.toggle("selected", selectedChar === "correa");
+        pickNoboa.classList.toggle("selected", selectedChar === "noboa");
+      }
+      highlightSelectedCard();
+
+      const rainDrops = Array.from({ length: 90 }, () => ({
+        x: Math.random() * (WORLD_W + 160) - 40,
+        y: Math.random() * WORLD_H,
+        speed: 520 + Math.random() * 160
+      }));
+
+      const MAX_INDULTOS = 3;
+
+      const state = {
+        score: 0,
+        isStarted: false,
+        isGameOver: false,
+        spawnInterval: 1.8,
+        spawnTimer: 1.8,
+        flashAlpha: 0,
+        indultos: 0,
+        nextFlagDistance: 300,
+        invulnTimer: 0,
+        player: {
+          x: 200,
+          y: 482,
+          w: 36,
+          h: 56,
+          vx: 0,
+          vy: 0,
+          speed: 280,
+          jumpForce: -500,
+          gravity: 1250,
+          onFloor: true,
+          alive: true
+        },
+        obstacles: [],
+        lightnings: [],
+        flags: [],
+        floatingTexts: []
+      };
+
+      function updateIndultosHud() {
+        indultosHud.innerHTML = "";
+        for (let i = 0; i < state.indultos; i++) {
+          const el = document.createElement("span");
+          el.className = "mini-flag";
+          el.title = "Indulto presidencial";
+          indultosHud.appendChild(el);
+        }
+      }
+
+      function startGame() {
+        state.score = 0;
+        state.isStarted = true;
+        state.isGameOver = false;
+        state.spawnInterval = 1.8;
+        state.spawnTimer = 1.8;
+        state.flashAlpha = 0;
+        state.indultos = 0;
+        state.nextFlagDistance = 300;
+        state.invulnTimer = 0;
+        state.obstacles = [];
+        state.lightnings = [];
+        state.flags = [];
+        state.floatingTexts = [];
+        updateIndultosHud();
+
+        const p = state.player;
+        p.x = 200;
+        p.y = ROAD_Y - p.h / 2;
+        p.vx = 0;
+        p.vy = 0;
+        p.onFloor = true;
+        p.alive = true;
+
+        scoreLabel.textContent = "Distancia: 0 m";
+        selectOverlay.classList.add("hidden");
+        gameOverPanel.classList.add("hidden");
+        touchControls.classList.remove("hidden");
+      }
+
+      function showCharacterSelect() {
+        state.isStarted = false;
+        state.isGameOver = false;
+        state.indultos = 0;
+        state.invulnTimer = 0;
+        state.obstacles = [];
+        state.lightnings = [];
+        state.flags = [];
+        state.floatingTexts = [];
+        updateIndultosHud();
+        highlightSelectedCard();
+        gameOverPanel.classList.add("hidden");
+        touchControls.classList.add("hidden");
+        selectOverlay.classList.remove("hidden");
+      }
+
+      function chooseCharacter(charId) {
+        selectedChar = charId;
+        localStorage.setItem(CHAR_KEY, charId);
+        highlightSelectedCard();
+        startGame();
+      }
+
+      pickCorrea.addEventListener("click", () => chooseCharacter("correa"));
+      pickNoboa.addEventListener("click", () => chooseCharacter("noboa"));
+      retryBtn.addEventListener("click", startGame);
+      changeCharBtn.addEventListener("click", showCharacterSelect);
+
+      function die(cause) {
+        if (!state.player.alive || state.isGameOver) return;
+        state.player.alive = false;
+        state.isGameOver = true;
+        touchControls.classList.add("hidden");
+        playTone(220, 65, 0.35, "sawtooth", 0.11);
+
+        const finalM = Math.floor(state.score);
+        if (finalM > bestScore) {
+          bestScore = finalM;
+          localStorage.setItem(STORAGE_KEY, String(bestScore));
+          bestLabel.textContent = `Récord: ${bestScore} m`;
+        }
+
+        titleLabel.textContent = cause;
+        finalScoreLabel.textContent = `Distancia alcanzada: ${finalM} m\nMejor marca: ${bestScore} m`;
+        gameOverPanel.classList.remove("hidden");
+      }
+
+      function handleHit(cause) {
+        if (state.invulnTimer > 0) return false;
+        if (state.indultos > 0) {
+          state.indultos -= 1;
+          updateIndultosHud();
+          state.invulnTimer = 1.4;
+          state.flashAlpha = 0.22;
+          playSaveSound();
+          state.floatingTexts.push({
+            x: state.player.x,
+            y: state.player.y - 38,
+            text: "¡INDULTO PRESIDENCIAL!",
+            color: "#7ce8ff",
+            life: 1.35,
+            maxLife: 1.35
+          });
+          return false;
+        }
+        die(cause);
+        return true;
+      }
+
+      function spawnFlag() {
+        state.flags.push({
+          x: 1060,
+          baseY: 372,
+          y: 372,
+          w: 38,
+          h: 26,
+          speed: 230,
+          phase: 0
+        });
+      }
+
+      function spawnHazard() {
+        const choice = Math.random() < 0.5 ? 0 : 1;
+        if (choice === 0) {
+          const offset = -110 + Math.random() * 320;
+          const targetX = Math.max(60, Math.min(960, state.player.x + offset));
+          state.lightnings.push({
+            x: targetX,
+            y: 260,
+            w: 36,
+            h: 500,
+            warningTime: 1.25,
+            strikeDuration: 0.25,
+            elapsed: 0,
+            striking: false
+          });
+        } else {
+          const speed = Math.min(420, 250 + state.score * 0.35);
+          state.obstacles.push({
+            x: 1060,
+            y: 488,
+            w: 40,
+            h: 40,
+            speed
+          });
+        }
+      }
+
+      function aabbOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+        return (
+          Math.abs(ax - bx) * 2 < aw + bw &&
+          Math.abs(ay - by) * 2 < ah + bh
+        );
+      }
+
+      function update(dt) {
+        for (const drop of rainDrops) {
+          drop.x -= drop.speed * 0.24 * dt;
+          drop.y += drop.speed * dt;
+          if (drop.y > WORLD_H + 20) {
+            drop.y = -20;
+            drop.x = Math.random() * (WORLD_W + 180) - 20;
+          }
+        }
+
+        if (state.flashAlpha > 0) {
+          state.flashAlpha = Math.max(0, state.flashAlpha - dt * 2.5);
+        }
+
+        for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+          const ft = state.floatingTexts[i];
+          ft.y -= 34 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) {
+            state.floatingTexts.splice(i, 1);
+          }
+        }
+
+        if (!state.isStarted || state.isGameOver) {
+          keys.jumpJustPressed = false;
+          return;
+        }
+
+        if (state.invulnTimer > 0) {
+          state.invulnTimer = Math.max(0, state.invulnTimer - dt);
+        }
+
+        state.score += dt * 10.0;
+        scoreLabel.textContent = `Distancia: ${Math.floor(state.score)} m`;
+        state.spawnInterval = Math.max(0.85, 1.8 - state.score * 0.002);
+
+        if (state.score >= state.nextFlagDistance) {
+          spawnFlag();
+          state.nextFlagDistance += 300;
+        }
+
+        state.spawnTimer -= dt;
+        if (state.spawnTimer <= 0) {
+          spawnHazard();
+          state.spawnTimer = state.spawnInterval;
+        }
+
+        const p = state.player;
+        const moveLeft = keys.left || touchState.left ? 1 : 0;
+        const moveRight = keys.right || touchState.right ? 1 : 0;
+        const dir = moveRight - moveLeft;
+
+        p.vx = dir * p.speed;
+        if (!p.onFloor) {
+          p.vy += p.gravity * dt;
+        }
+
+        if (keys.jumpJustPressed && p.onFloor) {
+          p.vy = p.jumpForce;
+          p.onFloor = false;
+          playTone(320, 560, 0.12, "triangle", 0.07);
+        }
+        keys.jumpJustPressed = false;
+
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        const floorCenterY = ROAD_Y - p.h / 2;
+        if (p.y >= floorCenterY) {
+          p.y = floorCenterY;
+          p.vy = 0;
+          p.onFloor = true;
+        }
+        p.x = Math.max(40, Math.min(984, p.x));
+
+        // Banderitas de Ecuador (+1 indulto presidencial)
+        for (let i = state.flags.length - 1; i >= 0; i--) {
+          const flag = state.flags[i];
+          flag.x -= flag.speed * dt;
+          flag.phase += dt * 5;
+          flag.y = flag.baseY + Math.sin(flag.phase) * 5;
+
+          if (aabbOverlap(p.x, p.y, p.w, p.h, flag.x, flag.y, flag.w, flag.h)) {
+            state.flags.splice(i, 1);
+            playFlagSound();
+            if (state.indultos < MAX_INDULTOS) {
+              state.indultos += 1;
+              updateIndultosHud();
+              state.floatingTexts.push({
+                x: flag.x,
+                y: flag.y - 20,
+                text: "+1 indulto presidencial",
+                color: "#ffe059",
+                life: 1.4,
+                maxLife: 1.4
+              });
+            }
+            continue;
+          }
+
+          if (flag.x < -80) {
+            state.flags.splice(i, 1);
+          }
+        }
+
+        for (let i = state.obstacles.length - 1; i >= 0; i--) {
+          const obs = state.obstacles[i];
+          obs.x -= obs.speed * dt;
+          if (aabbOverlap(p.x, p.y, p.w, p.h, obs.x, obs.y, obs.w, obs.h)) {
+            if (handleHit("¡CHOCASTE CON UN OBSTÁCULO!")) {
+              return;
+            }
+          }
+          if (obs.x < -80) {
+            state.obstacles.splice(i, 1);
+          }
+        }
+
+        for (let i = state.lightnings.length - 1; i >= 0; i--) {
+          const bolt = state.lightnings[i];
+          bolt.elapsed += dt;
+
+          if (!bolt.striking && bolt.elapsed >= bolt.warningTime) {
+            bolt.striking = true;
+            state.flashAlpha = 0.25;
+            playTone(180, 55, 0.18, "square", 0.08);
+          }
+
+          if (bolt.striking) {
+            if (aabbOverlap(p.x, p.y, p.w, p.h, bolt.x, bolt.y, bolt.w, bolt.h)) {
+              if (handleHit("¡TE FULMINÓ UN RAYO!")) {
+                return;
+              }
+            }
+          }
+
+          if (bolt.elapsed >= bolt.warningTime + bolt.strikeDuration) {
+            state.lightnings.splice(i, 1);
+          }
+        }
+      }
+
+      function drawEcuadorFlag(x, y, w, h) {
+        const left = x - w / 2;
+        const top = y - h / 2;
+
+        // Mástil pequeño a la izquierda
+        ctx.fillStyle = "#d9e2ec";
+        ctx.fillRect(left - 3, top - 2, 3, h + 10);
+
+        // Amarillo (50% superior)
+        ctx.fillStyle = "#ffd100";
+        ctx.fillRect(left, top, w, h * 0.5);
+
+        // Azul (25% medio)
+        ctx.fillStyle = "#034ea2";
+        ctx.fillRect(left, top + h * 0.5, w, h * 0.25);
+
+        // Rojo (25% inferior)
+        ctx.fillStyle = "#ed1c24";
+        ctx.fillRect(left, top + h * 0.75, w, h * 0.25);
+
+        // Escudo central simplificado
+        ctx.fillStyle = "#c8a232";
+        ctx.beginPath();
+        ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Borde suave para destacar en el cielo
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(left, top, w, h);
+      }
+
+      function render() {
+        ctx.fillStyle = "#1a1f2e";
+        ctx.fillRect(0, 0, WORLD_W, ROAD_Y);
+
+        ctx.strokeStyle = "rgba(180, 210, 255, 0.45)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (const drop of rainDrops) {
+          ctx.moveTo(drop.x, drop.y);
+          ctx.lineTo(drop.x - 3.5, drop.y + 14);
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = "#383d47";
+        ctx.fillRect(0, ROAD_Y, WORLD_W, ROAD_H);
+
+        ctx.fillStyle = "rgba(217, 184, 51, 0.7)";
+        ctx.fillRect(0, ROAD_Y, WORLD_W, 6);
+
+        for (const flag of state.flags) {
+          drawEcuadorFlag(flag.x, flag.y, flag.w, flag.h);
+        }
+
+        for (const bolt of state.lightnings) {
+          const left = bolt.x - bolt.w / 2;
+          const top = bolt.y - bolt.h / 2;
+          if (!bolt.striking) {
+            const pulse = 0.2 + 0.1 * Math.sin(bolt.elapsed * 18);
+            ctx.fillStyle = `rgba(255, 230, 26, ${pulse})`;
+            ctx.fillRect(left, top, bolt.w, bolt.h);
+
+            ctx.fillStyle = "rgba(255, 217, 26, 0.9)";
+            ctx.fillRect(bolt.x - 22, bolt.y + 236, 44, 14);
+          } else {
+            ctx.fillStyle = "rgba(217, 242, 255, 0.95)";
+            ctx.fillRect(left, top, bolt.w, bolt.h);
+          }
+        }
+
+        for (const obs of state.obstacles) {
+          const left = obs.x - obs.w / 2;
+          const top = obs.y - obs.h / 2;
+          ctx.fillStyle = "#eb4040";
+          ctx.fillRect(left, top, obs.w, obs.h);
+
+          ctx.fillStyle = "#ff8c8c";
+          ctx.fillRect(obs.x - 16, top, 32, 6);
+        }
+
+        const p = state.player;
+        if (state.isStarted && p.alive) {
+          if (state.invulnTimer <= 0 || Math.floor(state.invulnTimer * 16) % 2 === 0) {
+            drawCharacter(ctx, p.x, p.y, selectedChar);
+          }
+        }
+
+        // Textos flotantes (+1 indulto presidencial / ¡INDULTO PRESIDENCIAL!)
+        for (const ft of state.floatingTexts) {
+          const alpha = Math.max(0, Math.min(1, ft.life / ft.maxLife));
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.font = "bold 20px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+          ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        }
+
+        if (state.flashAlpha > 0) {
+          ctx.fillStyle = `rgba(215, 238, 255, ${state.flashAlpha})`;
+          ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+        }
+      }
+
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
